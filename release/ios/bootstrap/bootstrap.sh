@@ -65,7 +65,7 @@ HELP
 done
 
 echo "============================================"
-echo " iOS Release Platform — Bootstrap"
+echo " iostation — Bootstrap"
 echo " Mode: $(if $INIT_MODE; then echo 'INIT'; else echo 'NORMAL'; fi)"
 echo "============================================"
 echo ""
@@ -209,7 +209,7 @@ echo ""
 echo "  Open your project:"
 echo "    open apps/ios/${APP_NAME}.xcodeproj"
 echo ""
-echo "  Local deploy (CI 相当ビルド & TestFlight アップロード):"
+echo "  Local deploy (same lanes as CI):"
 echo "    ./release/ios/scripts/deploy.sh            # beta lane"
 echo "    ./release/ios/scripts/deploy.sh release    # App Store lane"
 echo "============================================"

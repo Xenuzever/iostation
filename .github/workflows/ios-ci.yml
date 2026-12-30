@@ -22,8 +22,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # bootstrap 前（.env.app に APP_NAME が無い）は macOS ビルドを失敗ではなく skip にする。
-  # 判定は数秒の Linux ジョブのみで、macOS ランナーは起動しない。
+  # Before bootstrap (no APP_NAME in .env.app) the macOS build is skipped, not failed.
+  # The check is a few seconds on Linux; no macOS runner starts.
   preflight:
     name: Check bootstrap status
     runs-on: ubuntu-latest
@@ -44,7 +44,7 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=iOS CI skipped::.env.app (APP_NAME) が無いため skip。./release/ios/bootstrap/bootstrap.sh --init を実行して .env.app をコミットすると CI が有効になります。"
+            echo "::notice title=iOS CI skipped::No APP_NAME in .env.app. Run ./release/ios/bootstrap/bootstrap.sh --init and commit .env.app to enable CI."
           fi
 
   build:
