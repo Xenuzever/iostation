@@ -370,9 +370,11 @@ SSH_KEY_LOCAL_PATH="${SSH_KEY_PATH_FINAL/#\~/$HOME}"
 if [[ -n "$SIGNING_REPO_FULL" ]] && [[ -f "${SSH_KEY_LOCAL_PATH}.pub" ]]; then
     DEPLOY_KEY_TITLE="match-ci-${APP_NAME_LOWER}"
     PUB_KEY_CONTENT="$(cat "${SSH_KEY_LOCAL_PATH}.pub")"
-    EXISTING_TITLE="$(gh api "repos/${SIGNING_REPO_FULL}/keys" --jq ".[] | select(.title == \"${DEPLOY_KEY_TITLE}\") | .title" 2>/dev/null || true)"
-    if [[ -n "$EXISTING_TITLE" ]]; then
-        log_ok "Deploy key '${DEPLOY_KEY_TITLE}' already registered on ${SIGNING_REPO_FULL}"
+    # Compare the key itself, not the title: another machine generates a new key
+    # under the same title.
+    REGISTERED_KEYS="$(gh api "repos/${SIGNING_REPO_FULL}/keys" --jq '.[].key' 2>/dev/null || true)"
+    if grep -qF "$(awk '{print $1" "$2}' <<<"$PUB_KEY_CONTENT")" <<<"$REGISTERED_KEYS"; then
+        log_ok "Deploy key already registered on ${SIGNING_REPO_FULL}"
     else
         log_step "Adding deploy key (write access) to ${SIGNING_REPO_FULL}"
         gh api "repos/${SIGNING_REPO_FULL}/keys" \

@@ -101,6 +101,7 @@ case "$*" in
     "repo view --json owner"*) echo example ;;
     *"repo create"*) exit 1 ;;
     *"--jq .size"*) echo 1 ;;
+    *"/keys --jq"*) echo "ssh-ed25519 AAAAkeyFromAnotherMachine"; echo "match-ci-demo" ;;
     *) exit 0 ;;
 esac
 STUB
@@ -121,6 +122,7 @@ sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
 PY
 check "wizard completes from existing configuration" run_wizard
 check "wizard does not create a repository when MATCH_GIT_URL is set" bash -c '! grep -q "repo create" "$REPO_CALLS"'
+check "wizard registers this machine's deploy key even if the title is taken" grep -q -- "--method POST" "$REPO_CALLS"
 check "wizard does not generate a new MATCH_PASSWORD over the existing one" bash -c '! grep -q "^MATCH_PASSWORD=" .env.local'
 check "wizard writes .env.local with mode 600" test "$(stat -f %Lp .env.local 2>/dev/null || stat -c %a .env.local)" = 600
 
