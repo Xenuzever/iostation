@@ -92,8 +92,7 @@ SOURCE_DIR="${APP_DIR}/${APP_NAME}"
 
 mkdir -p "${XCODEPROJ_DIR}/project.xcworkspace"
 mkdir -p "${XCODEPROJ_DIR}/xcshareddata/xcschemes"
-mkdir -p "${SOURCE_DIR}/Assets.xcassets/AccentColor.colorset"
-mkdir -p "${SOURCE_DIR}/Assets.xcassets/AppIcon.appiconset"
+mkdir -p "${SOURCE_DIR}/Assets.xcassets"
 
 # ---------- Generate project.pbxproj ----------
 
@@ -123,9 +122,7 @@ log_ok "ContentView.swift generated"
 
 # ---------- Copy asset catalogs ----------
 
-cp "${TEMPLATE_DIR}/Assets.xcassets/Contents.json" "${SOURCE_DIR}/Assets.xcassets/Contents.json"
-cp "${TEMPLATE_DIR}/Assets.xcassets/AccentColor.colorset/Contents.json" "${SOURCE_DIR}/Assets.xcassets/AccentColor.colorset/Contents.json"
-cp "${TEMPLATE_DIR}/Assets.xcassets/AppIcon.appiconset/Contents.json" "${SOURCE_DIR}/Assets.xcassets/AppIcon.appiconset/Contents.json"
+cp -R "${TEMPLATE_DIR}/Assets.xcassets/." "${SOURCE_DIR}/Assets.xcassets/"
 log_ok "Asset catalogs copied"
 
 # ---------- Done ----------
