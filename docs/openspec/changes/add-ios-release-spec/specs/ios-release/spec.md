@@ -15,7 +15,7 @@ bootstrap は SHALL `.env` の値から Xcode プロジェクト（手動署名�
 - **THEN** `.env.local` の値が使われる
 
 ### Requirement: Interaction only at initialization
-対話は SHALL `bootstrap.sh --init` だけで行う。ウィザードはどの設定ファイルにも無い値だけを質問し、回答を保存する。`APP_NAME` か `APP_DISPLAY_NAME` が無ければ、外部の状態を変える前に MUST 失敗する。
+対話は SHALL `bootstrap.sh --init` だけで行う。ウィザードは設定ファイルに無い値と Bundle ID の確認だけを質問し、回答を保存する。`APP_NAME` か `APP_DISPLAY_NAME` が無ければ、外部の状態を変える前に MUST 失敗する。
 
 #### Scenario: Reusing organization settings
 - **WHEN** `.env.platform` に `MATCH_GIT_URL` と `MATCH_PASSWORD` がある状態で `--init` を実行する
