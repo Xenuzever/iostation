@@ -63,22 +63,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 # ── .env ファイルロード（後から読むほど優先）─────────────────────────────────
-load_env_file() {
-    local file="$1"
-    [[ -f "$file" ]] || return 0
-    while IFS= read -r line; do
-        [[ "$line" =~ ^[[:space:]]*# ]] && continue
-        [[ -z "${line// /}" ]]          && continue
-        [[ "$line" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || continue
-        export "$line"
-    done < "$file"
-    echo "  loaded: $file"
-}
-
+source "$SCRIPT_DIR/ensure_idempotency.sh"
 echo "▶ 環境変数を読み込み中..."
-load_env_file "$REPO_ROOT/.env.platform"
-load_env_file "$REPO_ROOT/.env.app"
-load_env_file "$REPO_ROOT/.env.local"
+load_env_layers "$REPO_ROOT"
 
 # ── 必須チェック ──────────────────────────────────────────────────────────────
 if [[ -z "${APP_NAME:-}" ]]; then
