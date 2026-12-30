@@ -101,6 +101,8 @@ load_env_layers() {
     load_env_file "${root_dir}/.env.platform"
     load_env_file "${root_dir}/.env.app"
     load_env_file "${root_dir}/.env.local"
+    export MATCH_TYPE="${MATCH_TYPE:-appstore}"
+    export MATCH_STORAGE_MODE="${MATCH_STORAGE_MODE:-git}"
 }
 
 # ---------- Validation ----------

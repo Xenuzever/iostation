@@ -106,6 +106,8 @@ bash "${SCRIPTS_DIR}/setup_fastlane.sh"
 
 # ---------- Step 5: Generate fastlane configuration if absent ----------
 
+require_command "envsubst" "brew install gettext"
+
 log_step "Ensuring fastlane configuration exists"
 
 FASTLANE_DIR="${REPO_ROOT}/release/ios/platform/fastlane"

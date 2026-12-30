@@ -81,14 +81,8 @@ MATCHFILE="${FASTLANE_DIR}/Matchfile"
 if ! file_exists "$MATCHFILE"; then
     log_info "Generating Matchfile"
     mkdir -p "$FASTLANE_DIR"
-    MATCH_STORAGE="${MATCH_STORAGE_MODE:-git}"
-    cat > "$MATCHFILE" << MATCHEOF
-git_url("${MATCH_GIT_URL}")
-storage_mode("${MATCH_STORAGE}")
-type("${MATCH_TYPE}")
-app_identifier("${APP_BUNDLE_ID}")
-readonly(true)
-MATCHEOF
+    require_command "envsubst" "brew install gettext"
+    envsubst < "${REPO_ROOT}/release/ios/platform/templates/Matchfile.template" > "$MATCHFILE"
     log_ok "Matchfile generated at ${MATCHFILE}"
 else
     log_ok "Matchfile already exists — skipping generation"

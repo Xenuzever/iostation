@@ -65,6 +65,7 @@ log_step "Checking core dependencies"
 check_required "git" "Git" "Install Git: https://git-scm.com/"
 check_required "gh" "GitHub CLI" "Install gh: https://cli.github.com/"
 check_required "openssl" "OpenSSL" "Install OpenSSL via your package manager"
+check_required "envsubst" "envsubst" "Install gettext (brew install gettext)"
 
 # --- Ruby ---
 log_step "Checking Ruby environment"

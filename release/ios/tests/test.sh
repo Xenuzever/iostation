@@ -67,6 +67,12 @@ printf '%s\n' 'MATCH_GIT_PRIVATE_KEY_PATH=~/.ssh/example_key' > .env.local
 loaded() { bash -c 'source release/ios/scripts/ensure_idempotency.sh; load_env_layers "$PWD"; printf %s "${!1:-}"' _ "$1"; }
 check "a leading ~/ in *_PATH values is expanded" test "$(loaded MATCH_GIT_PRIVATE_KEY_PATH)" = "$HOME/.ssh/example_key"
 
+# --- fastlane config templates ---
+render() { bash -c 'source release/ios/scripts/ensure_idempotency.sh; load_env_layers "$PWD"; derive_app_vars; envsubst < "release/ios/platform/templates/$1.template"' _ "$1"; }
+no_leftovers() { local out; out="$(render "$1")" && ! grep -Eq '\$\{|__[A-Z_]+__' <<<"$out"; }
+for t in Fastfile Appfile Matchfile; do check "${t} renders without leftover placeholders" no_leftovers "$t"; done
+check "MATCH_TYPE defaults to appstore" test "$(loaded MATCH_TYPE)" = appstore
+
 echo "---"
 [[ "$FAILED" -eq 0 ]] && echo "All tests passed"
 exit "$FAILED"

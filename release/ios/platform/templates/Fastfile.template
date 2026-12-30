@@ -95,7 +95,7 @@ end
 
 def project_path_for_ci
   path = (ENV["XCODE_PROJECT_PATH"] || "").strip
-  return "../../../apps/ios/__APP_NAME__.xcodeproj" if path.empty?
+  return "../../../apps/ios/${APP_NAME}.xcodeproj" if path.empty?
   return path if path.start_with?("/")
   workspace = (ENV["GITHUB_WORKSPACE"] || "").strip
   if !workspace.empty?
