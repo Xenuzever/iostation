@@ -57,3 +57,6 @@ xcuserdata/
 # Obsidian (docs/ is a vault): keep shared settings, ignore per-user window state
 docs/.obsidian/workspace*.json
 docs/.obsidian/cache
+
+# Scratch work and task reports
+.work/
