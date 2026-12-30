@@ -85,6 +85,10 @@ load_env_file() {
             [[ -z "${line// /}" ]] && continue
             # Only export if it looks like KEY=VALUE
             if [[ "$line" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+                # "~" is not expanded inside values, so do it for path variables.
+                if [[ "$line" =~ ^([A-Za-z0-9_]+_PATH)=\~/(.*)$ ]]; then
+                    line="${BASH_REMATCH[1]}=${HOME}/${BASH_REMATCH[2]}"
+                fi
                 export "${line?}"
             fi
         done < "$env_file"

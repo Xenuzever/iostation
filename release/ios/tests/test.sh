@@ -62,6 +62,11 @@ printf '%s\n' MATCH_GIT_URL=git@github.com:example/certs.git MATCH_PASSWORD=exam
 GITHUB_REPOSITORY=example/app ./release/ios/scripts/setup_secrets.sh >/dev/null
 check "secret values are stored, not a literal dash" test "$(cat "$STORE/MATCH_PASSWORD")" = example-pass
 
+# --- env loading ---
+printf '%s\n' 'MATCH_GIT_PRIVATE_KEY_PATH=~/.ssh/example_key' > .env.local
+loaded() { bash -c 'source release/ios/scripts/ensure_idempotency.sh; load_env_layers "$PWD"; printf %s "${!1:-}"' _ "$1"; }
+check "a leading ~/ in *_PATH values is expanded" test "$(loaded MATCH_GIT_PRIVATE_KEY_PATH)" = "$HOME/.ssh/example_key"
+
 echo "---"
 [[ "$FAILED" -eq 0 ]] && echo "All tests passed"
 exit "$FAILED"

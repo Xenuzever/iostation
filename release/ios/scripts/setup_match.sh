@@ -46,11 +46,10 @@ fi
 API_KEY_ARGS=()
 API_KEY_JSON_PATH=""
 if [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" && -n "${ASC_KEY_PATH:-}" ]]; then
-    ASC_KEY_PATH_EXPANDED="${ASC_KEY_PATH/#\~/$HOME}"
-    if [[ -f "$ASC_KEY_PATH_EXPANDED" ]]; then
+    if [[ -f "$ASC_KEY_PATH" ]]; then
         API_KEY_JSON_PATH="$(mktemp -t match_api_key.XXXXXX)"
         trap '[[ -n "$API_KEY_JSON_PATH" ]] && rm -f "$API_KEY_JSON_PATH"' EXIT
-        python3 - "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$ASC_KEY_PATH_EXPANDED" "$API_KEY_JSON_PATH" <<'PY'
+        python3 - "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$ASC_KEY_PATH" "$API_KEY_JSON_PATH" <<'PY'
 import json, sys
 key_id, issuer_id, key_filepath, out_path = sys.argv[1:5]
 # Spaceship's Token.from_json_file expects the PEM content under "key",
