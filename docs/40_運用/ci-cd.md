@@ -10,12 +10,12 @@ Triggered on push to `main` / pull requests touching `apps/ios/**`, `release/ios
 
 - Reads `APP_NAME` from committed `.env.app`
 - Builds the project without signing (simulator)
-- Runs tests
+- Runs tests if the scheme has a test target (a failing test fails the job)
 - SPM dependency caching enabled
 
 ### Deploy (`ios-deploy.yml`)
 
-Triggered when a version tag (`v*`) is pushed, or manually via `workflow_dispatch`.
+Triggered when a version tag (`v*` or `ios/v*`) is pushed, or manually via `workflow_dispatch`.
 
 - Reads `APP_NAME` from committed `.env.app`
 - Sets up Ruby 3.3 with bundler caching

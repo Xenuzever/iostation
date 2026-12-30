@@ -9,7 +9,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 source "${REPO_ROOT}/release/ios/scripts/ensure_idempotency.sh"
 
 echo "============================================"
-echo " iOS Release Platform — Environment Doctor"
+echo " iostation — Environment Doctor"
 echo "============================================"
 echo ""
 

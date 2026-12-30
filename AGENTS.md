@@ -1,7 +1,7 @@
 # AGENTS.md
 
 このリポジトリで作業する AI エージェント（Claude Code / Codex / Cursor など）と人間の開発者向けのガイドです。
-**作業を始める前に必ず読んでください。** 詳細な背景は `README_ja.md` と `docs/`（入口は `docs/00_ホーム/ホーム.md`）にあります。
+**作業を始める前に必ず読んでください。** 詳細な背景は `README.ja.md` と `docs/`（入口は `docs/00_ホーム/ホーム.md`）にあります。
 
 ---
 
@@ -32,7 +32,7 @@
 │
 ├── packages/                 # （将来）プラットフォーム横断の共有物
 │                             #   例: API スキーマ(OpenAPI/proto)、デザイントークン、文言、共通ロジック
-├── services/                 # （将来）バックエンド（例: チャットサーバー、Push 配信）
+├── services/                 # （将来）バックエンド（例: API サーバー、Push 配信）
 │
 ├── release/                  # リリース基盤（プラットフォームごと）
 │   └── ios/                  #   bootstrap / scripts / fastlane / match / policies / config
@@ -136,6 +136,7 @@
 ./release/ios/bootstrap/bootstrap.sh         # 検証のみ（何も変更しない）
 ./release/ios/bootstrap/bootstrap.sh --init  # 初回セットアップ（対話ウィザード・macOS 専用）
 ./release/ios/scripts/create_project.sh      # Xcode プロジェクトの生成（すでにあればスキップ）
+./release/ios/tests/test.sh                  # オフラインの回帰テスト（外部は変更しない）
 ./release/ios/scripts/deploy.sh [beta|release|test]  # ローカルで CI と同じ fastlane を実行
 ```
 
@@ -158,7 +159,7 @@
    - `openspec/config.yaml` と、関係する `openspec/specs/<capability>/spec.md` を読む。
    - 進行中の変更を確認する: `openspec list`（CLI がない場合は `openspec/changes/` を見る）。
 2. **提案（Proposal）を作る** — `openspec/changes/<change-id>/`
-   - `<change-id>` は動詞から始まる kebab-case にする（例: `add-chat-message-list`、`update-ios-deploy-tags`）。
+   - `<change-id>` は動詞から始まる kebab-case にする（例: `add-item-list`、`update-ios-deploy-tags`）。
    - `proposal.md`: Why（なぜ）/ What Changes（何を変えるか）/ Impact（影響する spec・コード・運用）
    - `tasks.md`: 実装タスクのチェックリスト（テストとドキュメントの更新も含める）
    - `design.md`: 必要なときだけ書く（設計判断、プラットフォーム横断の変更、外部依存、セキュリティ・移行がある場合）
@@ -187,7 +188,7 @@
 | `repo-layout` | ディレクトリ構成と依存方向のルール |
 | `ios-release` | iOS のリリース基盤（bootstrap / 署名 / CI / 配布） |
 | `ios-app` / `web-app` / ... | 各プラットフォームのアプリの機能 |
-| `<domain>` | プラットフォームをまたぐ機能（例: `chat-messaging`, `auth`）。各アプリはこの spec を参照する |
+| `<domain>` | プラットフォームをまたぐ機能（例: `notifications`, `auth`）。各アプリはこの spec を参照する |
 
 > OpenSpec CLI（v1 系）: `npm install -g @fission-ai/openspec` → `openspec init --tools <claude,codex,cursor...>` で、使っている AI ツール用のスラッシュコマンド（`/opsx:propose` → `/opsx:apply` → `/opsx:archive`）が入る。
 > スラッシュコマンドを使う場合も、§3.1 の順番（提案 → 検証 → 合意 → 実装 → アーカイブ）は変わらない。
@@ -200,8 +201,9 @@
 - [ ] シェルスクリプト: `bash -n` と `shellcheck -S warning` で新しい警告が出ていない
 - [ ] パスを変えたら `git grep` で古いパスが残っていないことを確認した
 - [ ] 環境変数を変えたら `env.schema.json` と `.env.*.example` も更新した
+- [ ] リリース基盤を変えたら `release/ios/tests/test.sh` が通る
 - [ ] iOS: `ios-ci.yml` が通る（ローカルなら `xcodebuild build` を署名なしで実行）
-- [ ] README / README_ja / docs / この AGENTS.md の、関係する部分を更新した（機能を足したら `docs/30_機能の地図`、再発しそうな問題が起きたら `docs/50_事故と教訓` にも書く）
+- [ ] README / README.ja / docs / この AGENTS.md の、関係する部分を更新した（機能を足したら `docs/30_機能の地図`、再発しそうな問題が起きたら `docs/50_事故と教訓` にも書く）
 - [ ] 秘密情報が差分に入っていない
 
 ---
@@ -211,7 +213,7 @@
 - **Shell**: `#!/usr/bin/env bash` と `set -euo pipefail`。ログは `log_step` / `log_ok` / `log_warn` / `log_fail` を使う。変数は必ずクォートする。
 - **Ruby (Fastfile)**: ENV の値は `sanitize_env_scalar` を通してから使う。秘密情報を `UI.message` などで出力しない。
 - **Swift (apps/ios)**: SwiftUI を使う。`APP_NAME` は Swift の識別子なので、ハードコードせずに生成された名前に従う。
-- **コミット**: 1 コミット 1 目的。OpenSpec の change に関するコミットは、本文に `<change-id>` を書く。
+- **コミット**: 1 コミット 1 目的。メッセージは英語の Conventional Commits（公開リポジトリのため）。OpenSpec の change に関するコミットは、本文に `<change-id>` を書く。
 - **ドキュメントの言語**: README は日英の 2 つを同期させる。AGENTS.md・openspec・`docs/` の新しいノートは日本語でよい。
 - **ドキュメントの書き方**: `docs/` のノートは `90_テンプレート` のひな形から作り、リンクは `[[...]]` で書く。仕様を書き写さずにリンクし、確認できた事実だけを書く（推測は「推測」と書く）。
 
@@ -219,8 +221,8 @@
 
 ## 6. テンプレートとの関係
 
-このリポジトリは `bitboxx-apps/ios-release-platform`（GitHub Template）から作られています。
+このリポジトリは `Xenuzever/iostation`（GitHub Template、旧名 `ios-release-platform`）です。
 テンプレートから作ったリポジトリは、元のテンプレートと **git の履歴を共有しません**。
 
-- `release/` や AGENTS.md など **基盤側の改善** は、まず `ios-release-platform` に PR を出し、そのあと各アプリのリポジトリに同じ変更を反映する。
+- `release/` や AGENTS.md など **基盤側の改善** は、まず `iostation` に PR を出し、そのあと各アプリのリポジトリに同じ変更を反映する。
 - `apps/` 配下と、アプリ固有の `openspec/specs/` はアプリのリポジトリだけで管理する。

@@ -137,7 +137,7 @@ generate_bundle_id() {
 
 echo ""
 echo "═══════════════════════════════════════════════════════"
-echo "  iOS Release Platform — Provision Wizard"
+echo "  iostation — Provision Wizard"
 echo "═══════════════════════════════════════════════════════"
 echo ""
 

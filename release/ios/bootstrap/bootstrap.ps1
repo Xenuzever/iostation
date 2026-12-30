@@ -67,7 +67,7 @@ function Command-Exists {
 # ---------- Main ----------
 
 Write-Host "============================================"
-Write-Host " iOS Release Platform — Bootstrap (Windows)"
+Write-Host " iostation — Bootstrap (Windows)"
 Write-Host " Mode: $(if ($Init) { 'INIT' } else { 'NORMAL' })"
 Write-Host "============================================"
 Write-Host ""

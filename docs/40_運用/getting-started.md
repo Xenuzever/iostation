@@ -6,6 +6,8 @@
 - Ruby >= 3.2
 - Bundler (`gem install bundler`)
 - GitHub CLI (`gh`)
+- envsubst (`brew install gettext`)
+- Python 3
 - OpenSSL
 
 Run the doctor to verify your environment:
@@ -76,7 +78,7 @@ After initial setup, use normal mode:
 Windows supports secret provisioning and configuration only:
 
 ```powershell
-.\release\bootstrap\bootstrap.ps1 -Init
+.\release\ios\bootstrap\bootstrap.ps1 -Init
 ```
 
 iOS build operations require macOS.
