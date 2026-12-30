@@ -40,6 +40,28 @@ check "display name with & \" | \\ survives generation" \
     grep -qF 'INFOPLIST_KEY_CFBundleDisplayName = "Tom & \"Co\" | A\\B";' apps/ios/Demo.xcodeproj/project.pbxproj
 check "generated project file parses" plutil -lint apps/ios/Demo.xcodeproj/project.pbxproj
 
+# --- GitHub secrets (gh is stubbed: it records what would be stored) ---
+export STORE="$WORK/secrets"; mkdir -p "$STORE"
+cat > "$WORK/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+# Mirrors gh: --body wins over stdin whenever it is non-empty.
+case "$1 $2" in
+    "secret list") exit 0 ;;
+    "secret set")
+        name="$3"; shift 3; body=""
+        while [[ $# -gt 0 ]]; do
+            case "$1" in --body) body="$2"; shift 2 ;; *) shift 2 ;; esac
+        done
+        if [[ -n "$body" ]]; then printf '%s' "$body" > "$STORE/$name"; else cat > "$STORE/$name"; fi ;;
+    *) exit 1 ;;
+esac
+STUB
+chmod +x "$WORK/bin/gh"
+printf '%s\n' MATCH_GIT_URL=git@github.com:example/certs.git MATCH_PASSWORD=example-pass \
+    ASC_KEY_ID=ABCDE12345 ASC_ISSUER_ID=00000000-0000-0000-0000-000000000000 > .env.platform
+GITHUB_REPOSITORY=example/app ./release/ios/scripts/setup_secrets.sh >/dev/null
+check "secret values are stored, not a literal dash" test "$(cat "$STORE/MATCH_PASSWORD")" = example-pass
+
 echo "---"
 [[ "$FAILED" -eq 0 ]] && echo "All tests passed"
 exit "$FAILED"

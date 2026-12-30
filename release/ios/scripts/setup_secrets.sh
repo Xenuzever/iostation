@@ -69,7 +69,7 @@ set_secret() {
     if secret_exists "$name" "$REPO" && ! $FORCE; then
         log_ok "${name} already exists — skipping"
     else
-        echo "$value" | gh secret set "$name" --repo "$REPO" --body -
+        printf '%s' "$value" | gh secret set "$name" --repo "$REPO"
         if $FORCE; then
             log_ok "${name} overwritten"
         else

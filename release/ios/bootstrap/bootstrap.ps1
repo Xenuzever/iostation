@@ -133,7 +133,7 @@ if ($Init) {
         if ($existing) {
             Log-Ok "$($kv.Key) already exists — skipping"
         } else {
-            $kv.Value | gh secret set $kv.Key --repo $repo --body -
+            $kv.Value | gh secret set $kv.Key --repo $repo
             Log-Ok "$($kv.Key) provisioned"
         }
     }
@@ -145,14 +145,14 @@ if ($Init) {
     if ($ascKeyId) {
         $existing = gh secret list --repo $repo 2>$null | Select-String "^ASC_KEY_ID\s"
         if (-not $existing) {
-            $ascKeyId | gh secret set "ASC_KEY_ID" --repo $repo --body -
+            $ascKeyId | gh secret set "ASC_KEY_ID" --repo $repo
             Log-Ok "ASC_KEY_ID provisioned"
         }
     }
     if ($ascIssuerId) {
         $existing = gh secret list --repo $repo 2>$null | Select-String "^ASC_ISSUER_ID\s"
         if (-not $existing) {
-            $ascIssuerId | gh secret set "ASC_ISSUER_ID" --repo $repo --body -
+            $ascIssuerId | gh secret set "ASC_ISSUER_ID" --repo $repo
             Log-Ok "ASC_ISSUER_ID provisioned"
         }
     }
@@ -167,7 +167,7 @@ if ($Init) {
         if (-not $existing) {
             $keyBytes = [System.IO.File]::ReadAllBytes($ascKeyPath)
             $keyContent = [System.Convert]::ToBase64String($keyBytes)
-            $keyContent | gh secret set "ASC_KEY_CONTENT" --repo $repo --body -
+            $keyContent | gh secret set "ASC_KEY_CONTENT" --repo $repo
             Log-Ok "ASC_KEY_CONTENT provisioned (base64)"
         }
     }
