@@ -25,59 +25,31 @@ require_command "ssh-keygen"
 
 # ---------- .env.local read/write helpers ----------
 
-env_local_value() {
-    local key="$1"
-    if [[ ! -f "$ENV_LOCAL" ]]; then
-        echo ""
-        return 0
-    fi
-    # grep returns 1 when no match — under set -o pipefail this would
-    # propagate out and silently abort the command-sub caller. Capture it
-    # explicitly so a missing key just yields an empty string.
-    local raw
-    raw="$(grep "^${key}=" "$ENV_LOCAL" 2>/dev/null || true)"
-    echo "$raw" | tail -1 | cut -d= -f2- || true
+# Value of a setting from any env layer (load_env_layers exports them).
+env_value() {
+    printf '%s' "${!1:-}"
 }
 
-env_app_value() {
-    local key="$1"
-    if [[ ! -f "$ENV_APP" ]]; then
-        echo ""
-        return 0
-    fi
-    local raw
-    raw="$(grep "^${key}=" "$ENV_APP" 2>/dev/null || true)"
-    echo "$raw" | tail -1 | cut -d= -f2- || true
+upsert_env() {
+    local file="$1" key="$2" value="$3" tmp
+    touch "$file"
+    tmp="$(mktemp)"
+    # Drop the old line and append the new one. No sed, so any character in the
+    # value is safe; awk's "1" also repairs a missing trailing newline.
+    awk -v prefix="${key}=" 'index($0, prefix) != 1' "$file" > "$tmp"
+    printf '%s=%s\n' "$key" "$value" >> "$tmp"
+    cat "$tmp" > "$file"
+    rm -f "$tmp"
 }
 
 upsert_env_local() {
-    local key="$1"
-    local value="$2"
-    touch "$ENV_LOCAL"
+    (umask 077; touch "$ENV_LOCAL")
     chmod 600 "$ENV_LOCAL"
-    if grep -q "^${key}=" "$ENV_LOCAL" 2>/dev/null; then
-        if is_macos; then
-            sed -i '' "s|^${key}=.*|${key}=${value}|" "$ENV_LOCAL"
-        else
-            sed -i "s|^${key}=.*|${key}=${value}|" "$ENV_LOCAL"
-        fi
-    else
-        echo "${key}=${value}" >> "$ENV_LOCAL"
-    fi
+    upsert_env "$ENV_LOCAL" "$1" "$2"
 }
 
 upsert_env_app() {
-    local key="$1"
-    local value="$2"
-    if grep -q "^${key}=" "$ENV_APP" 2>/dev/null; then
-        if is_macos; then
-            sed -i '' "s|^${key}=.*|${key}=${value}|" "$ENV_APP"
-        else
-            sed -i "s|^${key}=.*|${key}=${value}|" "$ENV_APP"
-        fi
-    else
-        echo "${key}=${value}" >> "$ENV_APP"
-    fi
+    upsert_env "$ENV_APP" "$1" "$2"
 }
 
 # ---------- Interactive helpers ----------
@@ -90,9 +62,9 @@ prompt_required() {
     local pattern="${3:-}"
     local hint="${4:-}"
     local current
-    current="$(env_local_value "$var_name")"
+    current="$(env_value "$var_name")"
     if [[ -n "$current" ]]; then
-        log_ok "${var_name} already set in .env.local — skipping" >&2
+        log_ok "${var_name} already set — skipping" >&2
         echo "$current"
         return
     fi
@@ -171,6 +143,11 @@ echo ""
 
 load_env_layers "$REPO_ROOT"
 
+# The wizard does not ask for these. Stop before it creates anything named after
+# an empty APP_NAME.
+require_var "APP_NAME"
+require_var "APP_DISPLAY_NAME"
+
 REPO_OWNER="$(resolve_default_org)"
 if [[ -z "$REPO_OWNER" ]]; then
     log_fail "Cannot determine GitHub org. Run 'gh auth login' or set 'git remote add origin'."
@@ -183,9 +160,9 @@ fi
 # .env.local, we skip the preflight — the wizard becomes a silent
 # re-validation in that case.
 
-if [[ -z "$(env_local_value ASC_KEY_ID)" \
-   && -z "$(env_local_value ASC_ISSUER_ID)" \
-   && -z "$(env_local_value APPLE_TEAM_ID)" ]]; then
+if [[ -z "$(env_value ASC_KEY_ID)" \
+   && -z "$(env_value ASC_ISSUER_ID)" \
+   && -z "$(env_value APPLE_TEAM_ID)" ]]; then
     cat <<'PREFLIGHT'
 ┌─────────────────────────────────────────────────────────┐
 │  Before continuing, complete these manual steps         │
@@ -270,13 +247,13 @@ echo ""
 echo "[3/6] Bundle ID"
 echo ""
 
-CURRENT_BUNDLE_ID="$(env_app_value APP_BUNDLE_ID)"
-APP_NAME_VAL="$(env_app_value APP_NAME)"
+CURRENT_BUNDLE_ID="$(env_value APP_BUNDLE_ID)"
+APP_NAME_VAL="$APP_NAME"
 SUGGESTED_BUNDLE_ID="$(generate_bundle_id "$REPO_OWNER" "$APP_NAME_VAL")"
 
 BUNDLE_ID_FINAL=""
 if [[ -n "$CURRENT_BUNDLE_ID" ]]; then
-    echo "  Current value: ${CURRENT_BUNDLE_ID}  (from .env.app)"
+    echo "  Current value: ${CURRENT_BUNDLE_ID}  (already configured)"
     choice="$(choose 'How to set the Bundle ID?' \
         "Keep current: ${CURRENT_BUNDLE_ID}" \
         "Auto-generate: ${SUGGESTED_BUNDLE_ID}" \
@@ -287,7 +264,7 @@ if [[ -n "$CURRENT_BUNDLE_ID" ]]; then
         3) BUNDLE_ID_FINAL="$(prompt_required _BUNDLE_ID_INPUT 'Bundle ID (reverse-DNS, e.g. jp.example.myapp)' '^[a-zA-Z][a-zA-Z0-9]*(\.[a-zA-Z][a-zA-Z0-9\-]*)+$' 'reverse-DNS')" ;;
     esac
 else
-    choice="$(choose 'No Bundle ID in .env.app — how to set it?' \
+    choice="$(choose 'No Bundle ID configured — how to set it?' \
         "Auto-generate: ${SUGGESTED_BUNDLE_ID}" \
         "Enter manually")"
     case "$choice" in
@@ -308,14 +285,14 @@ echo ""
 echo "[4/6] Match signing repository"
 echo ""
 
-CURRENT_MATCH_GIT_URL="$(env_local_value MATCH_GIT_URL)"
+CURRENT_MATCH_GIT_URL="$(env_value MATCH_GIT_URL)"
 MATCH_GIT_URL_FINAL=""
 SIGNING_REPO_FULL=""   # owner/name — empty if user passed a custom URL
 
 if [[ -n "$CURRENT_MATCH_GIT_URL" ]]; then
     log_ok "MATCH_GIT_URL already set: ${CURRENT_MATCH_GIT_URL} — skipping"
     MATCH_GIT_URL_FINAL="$CURRENT_MATCH_GIT_URL"
-    SIGNING_REPO_FULL="$(echo "$CURRENT_MATCH_GIT_URL" | sed -E 's|^git@github\.com:([^/]+)/([^/]+)\.git$|\1/\2|')"
+    SIGNING_REPO_FULL="$(echo "$CURRENT_MATCH_GIT_URL" | sed -nE 's|^git@github\.com:([^/]+)/([^/]+)\.git$|\1/\2|p')"
 else
     DEFAULT_SIGNING_REPO_NAME="$(echo "$APP_NAME_VAL" | tr '[:upper:]' '[:lower:]')-signing"
     DEFAULT_SIGNING_REPO_FULL="${REPO_OWNER}/${DEFAULT_SIGNING_REPO_NAME}"
@@ -371,7 +348,7 @@ echo ""
 echo "[5/6] SSH deploy key for signing repo"
 echo ""
 
-CURRENT_SSH_PATH="$(env_local_value MATCH_GIT_PRIVATE_KEY_PATH)"
+CURRENT_SSH_PATH="$(env_value MATCH_GIT_PRIVATE_KEY_PATH)"
 SSH_KEY_PATH_FINAL=""
 
 APP_NAME_LOWER="$(echo "$APP_NAME_VAL" | tr '[:upper:]' '[:lower:]')"
@@ -424,7 +401,7 @@ echo ""
 echo "[6/6] Match encryption password"
 echo ""
 
-CURRENT_MATCH_PASSWORD="$(env_local_value MATCH_PASSWORD)"
+CURRENT_MATCH_PASSWORD="$(env_value MATCH_PASSWORD)"
 
 # Decide whether the signing repo can be safely treated as empty.
 # If gh can see the repo, we check its size — a non-empty repo almost

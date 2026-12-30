@@ -73,6 +73,52 @@ no_leftovers() { local out; out="$(render "$1")" && ! grep -Eq '\$\{|__[A-Z_]+__
 for t in Fastfile Appfile Matchfile; do check "${t} renders without leftover placeholders" no_leftovers "$t"; done
 check "MATCH_TYPE defaults to appstore" test "$(loaded MATCH_TYPE)" = appstore
 
+# --- init wizard (stubbed gh fails on anything that would create or change a repository) ---
+rm -f .env.app .env.local
+wizard_needs_app_name() {
+    local out; out="$(bash release/ios/scripts/auto_provision.sh 2>&1 </dev/null)" && return 1
+    grep -q 'APP_NAME' <<<"$out"
+}
+check "wizard stops before doing anything when APP_NAME is missing" wizard_needs_app_name
+
+# Every value already supplied through .env.platform / .env.app must be reused.
+printf '%s' 'APP_NAME=Demo' > .env.app   # no trailing newline on purpose
+printf '\nAPP_DISPLAY_NAME=Demo\n' >> .env.app
+printf '%s' 'APP_BUNDLE_ID=com.example.demo' >> .env.app
+mkdir -p "$HOME/.ssh"
+printf 'x\n-----BEGIN PRIVATE KEY-----\n' > "$HOME/AuthKey_ABCDE12345.p8"
+printf '%s\n' 'ASC_KEY_PATH=~/AuthKey_ABCDE12345.p8' APPLE_TEAM_ID=A1B2C3D4E5 'MATCH_PASSWORD=p&ss|word' >> .env.platform
+export REPO_CALLS="$WORK/repo-calls"
+cat > "$WORK/bin/gh" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >> "$REPO_CALLS"
+case "$*" in
+    "repo view --json owner"*) echo example ;;
+    *"repo create"*) exit 1 ;;
+    *"--jq .size"*) echo 1 ;;
+    *) exit 0 ;;
+esac
+STUB
+printf '1\n' > "$WORK/answers"
+run_wizard() { python3 "$WORK/pty_run.py" bash release/ios/scripts/auto_provision.sh; }
+cat > "$WORK/pty_run.py" <<'PY'
+import os, pty, sys
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp(sys.argv[1], sys.argv[1:])
+os.write(fd, b"1\n")  # "keep current Bundle ID"
+try:
+    while os.read(fd, 1024):
+        pass
+except OSError:
+    pass
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
+PY
+check "wizard completes from existing configuration" run_wizard
+check "wizard does not create a repository when MATCH_GIT_URL is set" bash -c '! grep -q "repo create" "$REPO_CALLS"'
+check "wizard does not generate a new MATCH_PASSWORD over the existing one" bash -c '! grep -q "^MATCH_PASSWORD=" .env.local'
+check "wizard writes .env.local with mode 600" test "$(stat -f %Lp .env.local 2>/dev/null || stat -c %a .env.local)" = 600
+
 echo "---"
 [[ "$FAILED" -eq 0 ]] && echo "All tests passed"
 exit "$FAILED"
