@@ -1,345 +1,202 @@
-# iOS Release Platform
+[日本語](README.ja.md)
 
-> **[日本語版はこちら (README_ja.md)](README_ja.md)**
+# iostation
 
-A GitHub Template that generates a **compilable Xcode project** and a **production-ready release pipeline** from environment variables alone.
+**A GitHub template that takes a new iOS app from `.env` files to TestFlight.**
 
-Clone it, fill in `.env`, run one command — your app builds in CI with signed certificates and deploys to TestFlight.
+iostation generates an Xcode project with the right bundle ID, team and manual signing, keeps certificates in your own encrypted [fastlane match](https://docs.fastlane.tools/actions/match/) repository, and ships tagged commits to TestFlight with GitHub Actions. Everything it produces is a plain file in your repository.
 
----
+> **Status: pre-1.0, no releases yet.** The scripts have offline tests, and a generated project builds unsigned in the iOS Simulator. Signing, secret provisioning and TestFlight upload are **not** covered by automated tests. The Windows script has not been run since its last change.
 
-## Why This Exists
+## How it works
 
-Shipping an iOS app to the App Store requires coordinating Xcode signing, certificate management, CI pipelines, and App Store Connect credentials. Most teams bolt this together ad-hoc, producing fragile setups that break on team changes, certificate expiry, or CI migration.
+```mermaid
+flowchart LR
+    env[".env.platform<br>.env.app<br>.env.local"] --> boot["bootstrap.sh"]
+    boot --> app["apps/ios<br>Xcode project"]
+    boot --> fl["fastlane config"]
+    boot --> match[("signing repo<br>(match, encrypted)")]
+    boot --> secrets["GitHub Secrets"]
+    tag["git tag v*"] --> actions["ios-deploy.yml"]
+    app --> actions
+    fl --> actions
+    match --> actions
+    secrets --> actions
+    actions --> tf["TestFlight"]
+```
 
-This template treats release infrastructure as a first-class concern — not an afterthought.
+## Features
 
-**What you get:**
+- Xcode project (iPhone and iPad, SwiftUI) generated from your values, with manual signing from the first build
+- An init wizard that creates the signing repository, SSH deploy key and `MATCH_PASSWORD` when you do not supply them
+- Certificates through fastlane match; nothing revokes or rotates them automatically
+- CI that builds without signing on pushes and pull requests to `main`
+- Deployment to TestFlight from a version tag
+- Three layers of configuration, so organisation secrets are shared and app identity is committed
+- Product code (`apps/`) and release tooling (`release/`) kept apart
 
-- A Xcode project generated from your `.env` values — correct bundle ID, team, display name, manual signing from the start
-- fastlane match for zero-touch certificate management
-- GitHub Actions that build, sign, and deploy to TestFlight
-- A single bootstrap command that provisions everything
-- Layered environment configuration with JSON Schema validation
-- Enforced separation: product code in `apps/ios/`, infrastructure in `release/`
+## Quick start
 
-**What you don't get:**
+### Prerequisites
 
-- Interactive wizards or magic defaults
-- Auto-installed system dependencies
-- Implicit certificate rotation
-- Anything that silently mutates state
+| Tool | Minimum | Install |
+|------|---------|---------|
+| macOS with Xcode | 15 | Mac App Store |
+| Ruby and Bundler | 3.2 | `rbenv install 3.3.0`, `gem install bundler` |
+| fastlane | any | `gem install fastlane` (`doctor.sh` looks for it on `PATH`) |
+| GitHub CLI, signed in | any | [cli.github.com](https://cli.github.com/), then `gh auth login` |
+| envsubst | any | `brew install gettext` |
+| Git, OpenSSL, Python 3 | any | Xcode Command Line Tools or your package manager |
 
----
+You also need a paid Apple Developer Program membership.
 
-## Quick Start
+### 1. Prepare App Store Connect
 
-### Only one thing you do by hand
+These steps cannot be automated:
 
-Go to [App Store Connect](https://appstoreconnect.apple.com/) and prepare **5 things**:
+1. **Users and Access → Integrations → App Store Connect API → Team Keys**: create a key with the **Admin** role and download `AuthKey_XXXXXXXXXX.p8`.
+2. Note the **Key ID** and **Issuer ID**.
+3. Note your **Team ID** (Membership page).
+4. In the Developer Portal, register an explicit Bundle ID.
+5. In App Store Connect, create the app record for that Bundle ID.
 
-1. **Users and Access → Integrations → App Store Connect API → Team Keys** → `+` → Role: **Admin** → generate
-2. Download `AuthKey_XXXXXXXXXX.p8` (save locally)
-3. Note: **Key ID** (10 chars) and **Issuer ID** (UUID)
-4. **Membership** page → **Team ID** (10 chars)
-5. Developer Portal → register the Bundle ID (Explicit) + App Store Connect → create the App record
+### 2. Create your repository
 
-### Everything else: one command
+Choose **Use this template** on GitHub, clone the result, then describe your app:
 
 ```bash
+cp .env.app.example .env.app
+```
+
+Fill in at least `APP_NAME` (letters, digits and `_`) and `APP_DISPLAY_NAME`. The wizard does not ask for these two.
+
+### 3. Initialise
+
+```bash
+./release/ios/bootstrap/doctor.sh
 ./release/ios/bootstrap/bootstrap.sh --init
 ```
 
-An interactive wizard runs. Paste the 5 values above and pick a couple of options:
+The wizard asks only for values that no `.env` file provides, and stores the answers in `.env.local` (the Bundle ID goes to `.env.app`). Bootstrap then:
 
-| Prompt | What it asks |
-|---|---|
-| `ASC_KEY_ID` / `ASC_ISSUER_ID` / `ASC_KEY_PATH` | The API key triple |
-| `APPLE_TEAM_ID` | Team ID from Membership page |
-| Bundle ID | **`1) keep` / `2) auto-generate` / `3) manual`** |
-| Match signing repo | **`1) auto-create default name` / `2) existing URL` / `3) auto-create with custom name`** |
+1. generates the Xcode project, or keeps the existing one
+2. installs the gem bundle and generates `Fastfile`, `Appfile` and `Matchfile`
+3. runs fastlane match to create certificates and profiles
+4. sets GitHub Secrets, skipping those that already exist (`--force-secrets` overwrites them)
 
-The wizard then auto-creates everything else:
-
-- **Private signing repo** via `gh repo create` (or reuses existing)
-- **SSH deploy key** + registers public key on the signing repo
-- **MATCH_PASSWORD** via `openssl rand` (or prompts for existing password if the signing repo already has encrypted content)
-- Writes `.env.local`
-- Then bootstrap proceeds to:
-  - Resolve Xcode project (Team ID, Bundle ID, Manual signing)
-  - Run `fastlane match` (generates certs + provisioning profile, pushes to signing repo)
-  - Push all GitHub Secrets via `gh secret set`
-  - Generate Fastfile / Appfile / Matchfile
-
-### Commit & deploy
+### 4. Commit and ship
 
 ```bash
 git add .env.app apps/ios/ release/ios/platform/fastlane/
-git commit -m "Initialize release infrastructure"
+git commit -m "chore: initialize release infrastructure"
 git push origin main
-```
 
-The push triggers `.github/workflows/ios-deploy.yml`. After ~6–10 minutes the build lands in TestFlight Processing.
-
-Tagged releases also work:
-
-```bash
 git tag v1.0.0
 git push origin v1.0.0
 ```
 
-### Environment check (optional)
+Pushing to `main` runs CI only. The **tag** (`v*` or `ios/v*`), or a manual run of `ios-deploy.yml`, deploys to TestFlight.
 
-```bash
-./release/ios/bootstrap/doctor.sh
-```
+If you set `APPLE_ID`, it is written into the generated `Appfile`. Check that you want that address committed.
 
-Doctor validates prerequisites but never installs them.
+### A second app, or a second machine
 
----
+- **Another app in the same organisation:** copy `.env.platform` (team ID, signing repository, password) into the new repository before `bootstrap.sh --init`. The signing repository and password are reused.
+- **Another machine for the same app:** provide `MATCH_GIT_URL` and the original `MATCH_PASSWORD`. The password cannot be recovered from the signing repository, so keep it in a password manager.
 
-## Repository Structure
+## Configuration
 
-```
-.
-├── apps/                             # Product code, one dir per platform
-│   └── ios/                          # Product code — generated by bootstrap
-│       ├── <APP_NAME>.xcodeproj/     #   Xcode project (manual signing, correct team/bundle ID)
-│       └── <APP_NAME>/               #   Swift source, assets
-│
-├── release/                          # Release infrastructure — never touches apps/
-│   └── ios/                          #   iOS release infra (bootstrap / fastlane / match)
-│       ├── bootstrap/
-│       │   ├── doctor.sh             #   Environment validator
-│       │   ├── bootstrap.sh          #   Primary initializer (macOS)
-│       │   └── bootstrap.ps1         #   Secret provisioning (Windows)
-│       ├── scripts/
-│       │   ├── create_project.sh     #   Xcode project generator from templates
-│       │   ├── ensure_idempotency.sh #   Shared helpers (logging, env, checks)
-│       │   ├── setup_ruby.sh         #   Ruby version verification
-│       │   ├── setup_fastlane.sh     #   Conditional fastlane installation
-│       │   ├── setup_match.sh        #   Certificate sync (readonly/init)
-│       │   └── setup_secrets.sh      #   GitHub Secrets provisioning
-│       ├── platform/
-│       │   ├── fastlane/             #   Generated fastlane configs
-│       │   ├── templates/            #   Fastfile, Appfile, Matchfile, Xcode project templates
-│       │   ├── signing/              #   Signing artifacts
-│       │   └── Gemfile               #   Ruby dependencies
-│       ├── policies/
-│       │   ├── signing-policy.md     #   Certificate governance rules
-│       │   └── release-policy.md     #   Release pipeline rules
-│       └── config/
-│           └── env.schema.json       #   Environment validation schema
-│
-├── .github/workflows/
-│   ├── ios-ci.yml                    #   Build & test on push/PR (no signing)
-│   └── ios-deploy.yml                #   Signed build & TestFlight on v* tag
-│
-├── docs/                             #   Documentation (an Obsidian vault; start at docs/00_ホーム/ホーム.md)
-│   ├── 00_ホーム/ … 90_テンプレート/  #   Numbered folders (overview, domain, feature map, operations, incidents, glossary, templates)
-│   └── openspec/                     #   The specs (the root openspec is a symlink to here; on Windows with core.symlinks=false use docs/openspec/ directly)
-├── .env.platform.example             #   Organization-level config template
-├── .env.app.example                  #   App-specific config template (committed)
-└── .env.local.example                #   Developer override template (git-ignored)
-```
+Later files override earlier ones:
 
-### Separation of Concerns
+| File | Holds | In git |
+|------|-------|--------|
+| `.env.platform` | Organisation values and secrets | no |
+| `.env.app` | App identity, no secrets; CI reads it | yes |
+| `.env.local` | Developer overrides and wizard answers | no |
 
-| Directory | Contains | Depends on |
-|-----------|----------|------------|
-| `apps/ios/` | Product code, Xcode project, assets | Nothing outside `apps/ios/` |
-| `release/<platform>/` | Signing, fastlane, bootstrap, CI logic | Environment variables only |
-| `.github/` | Workflow definitions | `release/<platform>/` scripts, `.env.app`, and secrets |
+Lines are `KEY=VALUE` with no quoting. A leading `~/` is expanded in variables ending in `_PATH`.
 
-fastlane, signing, CI, and bootstrap logic **never** exist inside `apps/ios/`.
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `APP_NAME` | yes | Xcode project, target, scheme and Swift type name |
+| `APP_DISPLAY_NAME` | yes | Name on the home screen |
+| `APP_BUNDLE_ID` | yes | Reverse-DNS identifier, e.g. `com.example.myapp` |
+| `APPLE_TEAM_ID` | yes | 10-character team ID |
+| `MATCH_GIT_URL` | yes | Signing repository, e.g. `git@github.com:example/signing.git` |
+| `MATCH_PASSWORD` | yes | Encryption passphrase for match |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH` | for secrets and upload | App Store Connect API key |
+| `MATCH_GIT_PRIVATE_KEY_PATH` | for CI | SSH key for the signing repository |
+| `MATCH_TYPE` | no (`appstore`) | match signing type |
+| `APPLE_ID` | no | Apple ID used by fastlane |
 
----
+The full list is in [`release/ios/config/env.schema.json`](release/ios/config/env.schema.json). Bootstrap checks that required variables are present; it does not validate their format.
 
-## Environment Model
+## CI and deployment
 
-Configuration uses a three-layer system. Each layer overrides the previous:
+| Workflow | Runs on | Does |
+|----------|---------|------|
+| `ios-ci.yml` | push / pull request to `main` touching iOS files, or manually | Unsigned Simulator build; tests if the scheme has a test target (the generated project has none). Skipped until `.env.app` has `APP_NAME` |
+| `ios-deploy.yml` | tag `v*` or `ios/v*`, or manually | match (read-only), build number `GITHUB_RUN_NUMBER + 1000`, signed build, TestFlight upload |
+
+Secrets used by deployment: `MATCH_GIT_URL`, `MATCH_PASSWORD`, `MATCH_GIT_PRIVATE_KEY`, `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_CONTENT` (base64 of the `.p8`). Bootstrap also sets `APP_BUNDLE_ID`.
+
+## Commands
+
+| Command | Effect |
+|---------|--------|
+| `release/ios/bootstrap/doctor.sh` | Checks tools; installs nothing |
+| `release/ios/bootstrap/bootstrap.sh` | Validates settings, creates a missing project and fastlane config, installs missing gems, checks secrets, syncs match read-only. No wizard, no new certificates |
+| `release/ios/bootstrap/bootstrap.sh --init` | First-time setup (interactive) |
+| `release/ios/scripts/deploy.sh [beta\|release\|test]` | Runs a fastlane lane locally. The default build number comes from the date and can exceed later CI numbers; pass `--run-number` if you mix both |
+| `release/ios/tests/test.sh` | Offline tests for the release scripts |
+
+On Windows, `release\ios\bootstrap\bootstrap.ps1 -Init` sets GitHub Secrets from your `.env` files. It does not set `MATCH_GIT_PRIVATE_KEY`, and iOS builds require macOS.
+
+## Repository layout
 
 ```
-.env.platform    (lowest — org secrets, git-ignored)
-.env.app         (middle — app identity, committed)
-.env.local       (highest — developer overrides, git-ignored)
+apps/ios/                 product code (generated, then yours)
+release/ios/
+  bootstrap/              doctor and bootstrap entry points
+  scripts/                project generation, match, secrets, deploy
+  platform/templates/     fastlane and Xcode templates (edit these)
+  platform/fastlane/      generated fastlane config
+  config/env.schema.json  settings reference
+  policies/               signing and release policy
+  tests/                  offline tests
+.github/workflows/        ios-ci.yml, ios-deploy.yml
+docs/                     documentation (Obsidian vault) and specs (docs/openspec)
+openspec -> docs/openspec
 ```
 
-`.env.app` contains no secrets and is committed to the repository so CI can read `APP_NAME` for builds.
+On Windows without symlink support, use `docs/openspec/` directly.
 
-### Required Variables
+## Updating and leaving
 
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `APPLE_TEAM_ID` | Apple Developer Team ID (10 chars) | `A1B2C3D4E5` |
-| `MATCH_GIT_URL` | Signing repo URL (SSH recommended) | `git@github.com:org/certs.git` |
-| `MATCH_PASSWORD` | Match encryption passphrase | *(secret)* |
-| `APP_BUNDLE_ID` | Bundle identifier (reverse-DNS) | `com.company.myapp` |
-| `APP_NAME` | Xcode project name (no spaces) | `MyApp` |
-| `APP_DISPLAY_NAME` | Home screen name (spaces OK) | `My App` |
+A repository created from a template shares no history with it. To take a newer version, copy `release/` and `.github/workflows/ios-*.yml` over yours, then delete the generated files in `release/ios/platform/fastlane/` and run `bootstrap.sh`. Read [CHANGELOG.md](CHANGELOG.md) first.
 
-### Optional Variables
+There is nothing to export: the Xcode project, fastlane configuration and workflows are ordinary files, and your certificates are in your own repository in the standard match format. Delete `release/` and the workflows to stop using iostation.
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `MATCH_TYPE` | Signing type | `appstore` |
-| `ASC_KEY_ID` | App Store Connect API Key ID | — |
-| `ASC_ISSUER_ID` | App Store Connect Issuer ID | — |
-| `ASC_KEY_PATH` | Local path to `.p8` key file | — |
-| `APPLE_ID` | Apple ID email used by fastlane/match for Apple Developer Portal access (recommended in .env.local) | — |
-| `MATCH_GIT_PRIVATE_KEY_PATH` | Local path to SSH key for match repo | — |
+## Versioning and roadmap
 
-`APP_SCHEME` and `XCODE_PROJECT_PATH` are automatically derived from `APP_NAME`.
+iostation follows [Semantic Versioning](https://semver.org/). A change is **major** if an existing repository must act to adopt it: a renamed or removed variable, secret, script or option, or a moved directory.
 
----
+Not implemented yet: an `ios-release` specification, format validation of settings, prompts for the app name in the wizard, generated `README.ja.md`, and platforms other than iOS.
 
-## CI/CD
+## Documentation
 
-### CI — Every Push and PR (`ios-ci.yml`)
+- [Design principles](docs/design-principles.md)
+- [Documentation home](docs/00_ホーム/ホーム.md) (Japanese)
+- [Signing policy](release/ios/policies/signing-policy.md) and [release policy](release/ios/policies/release-policy.md). The release policy's trigger table does not yet match the workflows; the table above is what runs.
 
-Builds and tests without signing. Any contributor can verify the build passes.
+## Contributing
 
-Until bootstrap has run (no `APP_NAME` in `.env.app`), a lightweight Linux preflight job skips the macOS build instead of failing. Committing `.env.app` enables it automatically. Can also be run manually (`workflow_dispatch`).
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-### Deploy — Tagged Versions (`ios-deploy.yml`)
+## Security
 
-```bash
-git tag v1.2.0
-git push origin v1.2.0
-```
-
-The pipeline:
-1. Reads `APP_NAME` from committed `.env.app`
-2. Sets up Ruby + bundler with caching
-3. Runs `fastlane beta`: match sync → build → TestFlight upload
-
-Build numbers are auto-incremented using `GITHUB_RUN_NUMBER + 1000` offset.
-
-### Required GitHub Secrets
-
-Provisioned automatically by `bootstrap.sh --init`:
-
-| Secret | Source | Description |
-|--------|--------|-------------|
-| `MATCH_GIT_URL` | `.env.platform` | Signing repo URL |
-| `MATCH_PASSWORD` | `.env.platform` | Match encryption passphrase |
-| `MATCH_GIT_PRIVATE_KEY` | SSH key file | SSH access to signing repo |
-| `APPLE_TEAM_ID` | `.env.platform` | Apple Developer Team ID |
-| `APP_BUNDLE_ID` | `.env.app` | Bundle identifier |
-| `ASC_KEY_ID` | `.env.app` | App Store Connect Key ID |
-| `ASC_ISSUER_ID` | `.env.app` | App Store Connect Issuer ID |
-| `ASC_KEY_CONTENT` | `.p8` file (base64) | App Store Connect private key |
-
----
-
-## Bootstrap Modes
-
-### Init Mode (`--init`)
-
-Run once per repository (interactive wizard):
-
-```
-bootstrap.sh --init
-  ├── interactive wizard (auto_provision.sh)
-  │     ├── prompt ASC API key (Key ID / Issuer ID / .p8 path)
-  │     ├── prompt Apple Team ID
-  │     ├── Bundle ID — keep / auto-generate / manual input
-  │     ├── signing repo — auto-create default / use existing URL / auto-create custom name
-  │     ├── SSH deploy key — auto-generated + registered on the signing repo
-  │     └── MATCH_PASSWORD — auto-generated (or prompts for existing if signing repo has content)
-  ├── validate env against schema
-  ├── generate Xcode project or resolve placeholders in existing pbxproj
-  ├── verify Ruby >= 3.2 + fastlane
-  ├── generate fastlane configs (Fastfile, Appfile, Matchfile)
-  ├── run match to generate certificates
-  ├── provision GitHub Secrets (base64 ASC key, SSH match key)
-  └── verify signing access (readonly sync)
-```
-
-The wizard is **idempotent** — re-running won't re-prompt for values already in `.env.local`. Safe to interrupt and resume.
-
-### Normal Mode (default)
-
-Validates without mutating:
-
-```
-bootstrap.sh
-  ├── validate env against schema
-  ├── ensure Xcode project exists
-  ├── verify Ruby >= 3.2 + fastlane
-  ├── verify GitHub Secrets exist
-  └── run match in readonly mode
-```
-
----
-
-## Platform Contracts
-
-### Idempotency
-
-Every script checks existing state before acting. Running any command twice produces the same result.
-
-### Non-Interactive Execution
-
-No script prompts for input. Missing values produce a clear error and exit.
-
-### Fail-Fast
-
-Missing environment variables, unsupported OS, and schema violations cause immediate termination:
-
-```
-[FAIL] Required variable missing: APPLE_TEAM_ID
-[FAIL] Environment validation failed — check .env files
-```
-
-### Certificate Safety
-
-Destructive operations (`match nuke`, certificate deletion, key rotation) are **never** triggered automatically. See `release/ios/policies/signing-policy.md`.
-
----
-
-## Windows Support
-
-Windows supports **secret provisioning and configuration only**:
-
-```powershell
-.\release\ios\bootstrap\bootstrap.ps1 -Init
-```
-
-iOS build operations require macOS.
-
----
-
-## Prerequisites
-
-| Dependency | Minimum | Install |
-|------------|---------|---------|
-| Ruby | 3.2 | `rbenv install 3.3.0` |
-| Bundler | any | `gem install bundler` |
-| fastlane | any | `bundle install` |
-| Git | any | System package manager |
-| GitHub CLI | any | [cli.github.com](https://cli.github.com/) |
-| OpenSSL | any | System package manager |
-| Xcode | 15+ | Mac App Store |
-
----
-
-## Design Decisions
-
-**Why generate the Xcode project instead of shipping a pre-built one?**
-A pre-built project has placeholder values (bundle ID, team, display name) that require manual editing in Xcode's General tab. By generating the project from `.env` values, everything is correct from the first `open *.xcodeproj`.
-
-**Why `APP_NAME` and `APP_DISPLAY_NAME` as separate variables?**
-`APP_NAME` is used as a Swift identifier (`struct MyAppApp: App`), directory name, and Xcode target name — it cannot contain spaces. `APP_DISPLAY_NAME` is the user-facing name on the home screen — it can be anything.
-
-**Why base64-encode the ASC key?**
-GitHub Actions secrets are strings. A `.p8` file is binary-ish. The reference project that successfully deploys to TestFlight uses base64-encoded `ASC_KEY_CONTENT` with `is_key_content_base64: true` in fastlane. This is the proven pattern.
-
-**Why SSH key for match instead of HTTPS?**
-SSH key access to the signing repository is more reliable in CI environments and doesn't require storing git credentials. The reference project uses `MATCH_GIT_PRIVATE_KEY` for this purpose.
-
----
+See [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT
+[MIT](LICENSE). Apple, Xcode, TestFlight and App Store are trademarks of Apple Inc. fastlane and GitHub are trademarks of their owners. iostation is not affiliated with or endorsed by any of them.
