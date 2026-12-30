@@ -79,7 +79,7 @@ cp .env.app.example .env.app
 ./release/ios/bootstrap/bootstrap.sh --init
 ```
 
-ウィザードは、どの `.env` にも無い値だけを質問し、回答を `.env.local` に保存します（Bundle ID は `.env.app`）。続いて bootstrap が次を行います。
+ウィザードは、どの `.env` にも無い値を質問し、Bundle ID を確認して、回答を `.env.local` に保存します（Bundle ID は `.env.app`）。続いて bootstrap が次を行います。
 
 1. Xcode プロジェクトを生成する（あればそのまま）
 2. gem を入れ、`Fastfile` / `Appfile` / `Matchfile` を生成する

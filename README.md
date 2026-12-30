@@ -77,7 +77,7 @@ Fill in at least `APP_NAME` (letters, digits and `_`) and `APP_DISPLAY_NAME`. Th
 ./release/ios/bootstrap/bootstrap.sh --init
 ```
 
-The wizard asks only for values that no `.env` file provides, and stores the answers in `.env.local` (the Bundle ID goes to `.env.app`). Bootstrap then:
+The wizard asks for values that no `.env` file provides, asks you to confirm the Bundle ID, and stores the answers in `.env.local` (the Bundle ID goes to `.env.app`). Bootstrap then:
 
 1. generates the Xcode project, or keeps the existing one
 2. installs the gem bundle and generates `Fastfile`, `Appfile` and `Matchfile`
