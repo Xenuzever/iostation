@@ -43,11 +43,13 @@ dir_exists() {
 secret_exists() {
     local secret_name="$1"
     local repo="${2:-}"
+    local list
     if [[ -z "$repo" ]]; then
-        gh secret list 2>/dev/null | grep -q "^${secret_name}[[:space:]]"
+        list="$(gh secret list 2>/dev/null)" || return 1
     else
-        gh secret list --repo "$repo" 2>/dev/null | grep -q "^${secret_name}[[:space:]]"
+        list="$(gh secret list --repo "$repo" 2>/dev/null)" || return 1
     fi
+    grep -q "^${secret_name}[[:space:]]" <<<"$list"
 }
 
 # ---------- Environment ----------
@@ -118,17 +120,11 @@ validate_env_schema() {
 
     # Read required fields from schema and validate
     local required_vars
-    required_vars=$(python3 -c "
-import json, sys
-with open('${schema_file}') as f:
-    schema = json.load(f)
-for var in schema.get('required', []):
-    print(var)
-" 2>/dev/null || true)
-
-    if [[ -z "$required_vars" ]]; then
-        log_warn "Could not parse schema; skipping validation"
-        return 0
+    if ! required_vars=$(python3 -c 'import json, sys
+for var in json.load(open(sys.argv[1]))["required"]:
+    print(var)' "$schema_file"); then
+        log_fail "Could not read required variables from ${schema_file}"
+        exit 1
     fi
 
     local missing=0

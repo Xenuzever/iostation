@@ -301,23 +301,14 @@ else
         "Use an existing repo (enter URL)" \
         "Auto-create private repo with a custom name (under ${REPO_OWNER})")"
 
-    # Track whether the signing repo was created fresh by this wizard run
-    # (true) or already existed (false). When false, the repo may contain
-    # encrypted certs from a previous match init — in that case Step 6
-    # MUST ask for the existing MATCH_PASSWORD rather than generating a
-    # new one, otherwise `match` cannot decrypt the repo.
-    SIGNING_REPO_NEWLY_CREATED=false
-
     create_repo_if_missing() {
         local full="$1"
         if gh repo view "$full" >/dev/null 2>&1; then
             log_ok "Repo ${full} already exists — reusing"
-            SIGNING_REPO_NEWLY_CREATED=false
         else
             log_step "Creating ${full}"
             gh repo create "$full" --private --description "Encrypted iOS signing certs for ${APP_NAME_VAL} (managed by fastlane match)" >/dev/null
             log_ok "Created ${full}"
-            SIGNING_REPO_NEWLY_CREATED=true
         fi
     }
 

@@ -66,11 +66,16 @@ check "secret values are stored, not a literal dash" test "$(cat "$STORE/MATCH_P
 printf '%s\n' 'MATCH_GIT_PRIVATE_KEY_PATH=~/.ssh/example_key' > .env.local
 loaded() { bash -c 'source release/ios/scripts/ensure_idempotency.sh; load_env_layers "$PWD"; printf %s "${!1:-}"' _ "$1"; }
 check "a leading ~/ in *_PATH values is expanded" test "$(loaded MATCH_GIT_PRIVATE_KEY_PATH)" = "$HOME/.ssh/example_key"
+printf '{broken' > release/ios/config/env.schema.json
+check "an unreadable schema fails instead of skipping validation" \
+    bash -c '! bash -c "source release/ios/scripts/ensure_idempotency.sh; validate_env_schema \"\$PWD\""'
 
 # --- fastlane config templates ---
 render() { bash -c 'source release/ios/scripts/ensure_idempotency.sh; load_env_layers "$PWD"; derive_app_vars; envsubst < "release/ios/platform/templates/$1.template"' _ "$1"; }
 no_leftovers() { local out; out="$(render "$1")" && ! grep -Eq '\$\{|__[A-Z_]+__' <<<"$out"; }
 for t in Fastfile Appfile Matchfile; do check "${t} renders without leftover placeholders" no_leftovers "$t"; done
+fastfile_is_ruby() { render Fastfile | ruby -c; }
+check "rendered Fastfile is valid Ruby" fastfile_is_ruby
 check "MATCH_TYPE defaults to appstore" test "$(loaded MATCH_TYPE)" = appstore
 
 # --- init wizard (stubbed gh fails on anything that would create or change a repository) ---
