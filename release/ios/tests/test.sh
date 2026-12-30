@@ -26,7 +26,7 @@ check() { # check <name> <command...>
 }
 
 # --- project generation ---
-printf '%s\n' APP_NAME=Demo 'APP_DISPLAY_NAME=Demo App' APP_BUNDLE_ID=com.example.demo APPLE_TEAM_ID=A1B2C3D4E5 > .env.app
+printf '%s\n' APP_NAME=Demo 'APP_DISPLAY_NAME=Tom & "Co" | A\B' APP_BUNDLE_ID=com.example.demo APPLE_TEAM_ID=A1B2C3D4E5 > .env.app
 ./release/ios/scripts/create_project.sh >/dev/null
 ICONS=apps/ios/Demo/Assets.xcassets/AppIcon.appiconset
 icons_complete() {
@@ -36,6 +36,9 @@ icons_complete() {
     done
 }
 check "every app icon listed in Contents.json is generated" icons_complete
+check "display name with & \" | \\ survives generation" \
+    grep -qF 'INFOPLIST_KEY_CFBundleDisplayName = "Tom & \"Co\" | A\\B";' apps/ios/Demo.xcodeproj/project.pbxproj
+check "generated project file parses" plutil -lint apps/ios/Demo.xcodeproj/project.pbxproj
 
 echo "---"
 [[ "$FAILED" -eq 0 ]] && echo "All tests passed"

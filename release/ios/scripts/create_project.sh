@@ -66,6 +66,10 @@ fi
 # Uses | as delimiter to avoid conflicts with dots in bundle IDs.
 # Detects macOS vs Linux for sed -i syntax.
 
+# The display name is free text: escape it for the quoted pbxproj string, then
+# for the sed replacement.
+DISPLAY_NAME_ESCAPED="$(printf '%s' "$APP_DISPLAY_NAME" | sed -e 's/[\\"]/\\&/g' -e 's/[\\&|]/\\&/g')"
+
 apply_placeholders() {
     local file="$1"
     if [[ "$(uname -s)" == "Darwin" ]]; then
@@ -73,14 +77,14 @@ apply_placeholders() {
             -e "s|__APP_NAME__|${APP_NAME}|g" \
             -e "s|__APP_BUNDLE_ID__|${APP_BUNDLE_ID}|g" \
             -e "s|__APPLE_TEAM_ID__|${APPLE_TEAM_ID}|g" \
-            -e "s|__APP_DISPLAY_NAME__|${APP_DISPLAY_NAME}|g" \
+            -e "s|__APP_DISPLAY_NAME__|${DISPLAY_NAME_ESCAPED}|g" \
             "$file"
     else
         sed -i \
             -e "s|__APP_NAME__|${APP_NAME}|g" \
             -e "s|__APP_BUNDLE_ID__|${APP_BUNDLE_ID}|g" \
             -e "s|__APPLE_TEAM_ID__|${APPLE_TEAM_ID}|g" \
-            -e "s|__APP_DISPLAY_NAME__|${APP_DISPLAY_NAME}|g" \
+            -e "s|__APP_DISPLAY_NAME__|${DISPLAY_NAME_ESCAPED}|g" \
             "$file"
     fi
 }
